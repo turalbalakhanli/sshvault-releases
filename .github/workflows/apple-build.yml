@@ -21,6 +21,7 @@ jobs:
             echo "== codesign -dv"; codesign -dv --verbose=2 "$A" 2>&1
             echo "== verify (config.json removed for this test, so one missing-file note is expected)"; codesign --verify --deep --strict --verbose=1 "$A" 2>&1 | tail -3 || true
             set +e; xattr -dr com.apple.quarantine "$A" 2>/dev/null
+            echo '{"firebase":{"apiKey":"x","authDomain":"sshvault-a60bb.firebaseapp.com","projectId":"sshvault-a60bb","storageBucket":"x","messagingSenderId":"1","appId":"1:1:web:1"},"googleDesktop":{"clientId":"x","clientSecret":"x"}}' > "$A/Contents/Resources/config.json"
             echo "== launch"; ("$A/Contents/MacOS/SSH Vault" > run.log 2>&1 &) ; sleep 20
             pgrep -fl "SSH Vault" ; echo "== run.log"; tail -40 run.log
             screencapture -x ../../out/mac-screen.png 2>&1 || true
