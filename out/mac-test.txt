@@ -1,0 +1,23 @@
+ProductName:		macOS
+ProductVersion:		26.7.3
+BuildVersion:		25G342
+arm64
+== codesign -dv
+Executable=/Users/runner/work/sshvault-releases/sshvault-releases/build-src/mactest/SSH Vault.app/Contents/MacOS/SSH Vault
+Identifier=az.sshvault.desktop
+Format=app bundle with Mach-O thin (arm64)
+CodeDirectory v=20400 size=620 flags=0x2(adhoc) hashes=9+7 location=embedded
+Signature=adhoc
+Info.plist entries=32
+TeamIdentifier=not set
+Sealed Resources version=2 rules=13 files=39
+Internal requirements count=0 size=12
+== verify (config.json removed for this test, so one missing-file note is expected)
+SSH Vault.app: a sealed resource is missing or invalid
+file missing: /Users/runner/work/sshvault-releases/sshvault-releases/build-src/mactest/SSH Vault.app/Contents/Resources/config.json
+== launch
+1335 SSH Vault.app/Contents/MacOS/SSH Vault
+1340 /Users/runner/work/sshvault-releases/sshvault-releases/build-src/mactest/SSH Vault.app/Contents/Frameworks/SSH Vault Helper.app/Contents/MacOS/SSH Vault Helper --type=gpu-process --gpu-recent-crash-count=0 --user-data-dir=/Users/runner/Library/Application Support/SSH Vault --gpu-preferences=WAAAAAAAAAAgAQAEAAAAAAAAAAAAAGAAQAAAAAAAAAADAAAAAAAAADgAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAKAAAAAAAAAAoAAAAAAAAAAgAAAAAAAAADAAAAAEAAAAAAAAAAAAAAAgAAAAAAAAACAAAAAAAAAA= --shared-files --field-trial-handle=1718379636,r,13714162636842417244,9274174023694810762,262144 --enable-features=PdfUseShowSaveFilePicker,ScreenCaptureKitPickerScreen,ScreenCaptureKitStreamPickerSonoma,ThrottleResizeIpc --disable-features=DropInputEventsWhilePaintHolding,LocalNetworkAccessChecks,ScreenAIOCREnabled,SpareRendererForSitePerProcess,TimeoutHangingVideoCaptureStarts,TraceSiteInstanceGetProcessCreation --variations-seed-version --pseudonymization-salt-handle=1935764596,r,14947080808829130991,15413463462270342570,4 --trace-process-track-uuid=3190708988185955192 --seatbelt-client=31
+1341 /Users/runner/work/sshvault-releases/sshvault-releases/build-src/mactest/SSH Vault.app/Contents/Frameworks/SSH Vault Helper.app/Contents/MacOS/SSH Vault Helper --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=network --user-data-dir=/Users/runner/Library/Application Support/SSH Vault --shared-files --field-trial-handle=1718379636,r,13714162636842417244,9274174023694810762,262144 --enable-features=PdfUseShowSaveFilePicker,ScreenCaptureKitPickerScreen,ScreenCaptureKitStreamPickerSonoma,ThrottleResizeIpc --disable-features=DropInputEventsWhilePaintHolding,LocalNetworkAccessChecks,ScreenAIOCREnabled,SpareRendererForSitePerProcess,TimeoutHangingVideoCaptureStarts,TraceSiteInstanceGetProcessCreation --variations-seed-version --pseudonymization-salt-handle=1935764596,r,14947080808829130991,15413463462270342570,4 --trace-process-track-uuid=3190708989122997041 --seatbelt-client=31
+1344 /Users/runner/work/sshvault-releases/sshvault-releases/build-src/mactest/SSH Vault.app/Contents/Frameworks/SSH Vault Helper (Renderer).app/Contents/MacOS/SSH Vault Helper (Renderer) --type=renderer --user-data-dir=/Users/runner/Library/Application Support/SSH Vault --app-path=/Users/runner/work/sshvault-releases/sshvault-releases/build-src/mactest/SSH Vault.app/Contents/Resources/app.asar --enable-sandbox --allow-file-access-from-files --lang=en-US --num-raster-threads=1 --enable-zero-copy --enable-gpu-memory-buffer-compositor-resources --renderer-client-id=4 --launch-time-ticks=107911121 --shared-files --field-trial-handle=1718379636,r,13714162636842417244,9274174023694810762,262144 --enable-features=PdfUseShowSaveFilePicker,ScreenCaptureKitPickerScreen,ScreenCaptureKitStreamPickerSonoma,ThrottleResizeIpc --disable-features=DropInputEventsWhilePaintHolding,LocalNetworkAccessChecks,ScreenAIOCREnabled,SpareRendererForSitePerProcess,TimeoutHangingVideoCaptureStarts,TraceSiteInstanceGetProcessCreation --variations-seed-version --pseudonymization-salt-handle=1935764596,r,14947080808829130991,15413463462270342570,4 --trace-process-track-uuid=3190708990060038890 --seatbelt-client=50
+== run.log
