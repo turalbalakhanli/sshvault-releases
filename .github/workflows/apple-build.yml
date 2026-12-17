@@ -19,17 +19,20 @@ jobs:
           A="SSH Vault.app"
           { sw_vers; uname -m
             echo "== codesign -dv"; codesign -dv --verbose=2 "$A" 2>&1
-            echo "== verify (config.json removed for this test, so one missing-file note is expected)"; codesign --verify --deep --strict --verbose=2 "$A" 2>&1
+            echo "== verify (config.json removed for this test, so one missing-file note is expected)"; codesign --verify --deep --strict --verbose=1 "$A" 2>&1 | tail -3 || true
+            set +e; xattr -dr com.apple.quarantine "$A" 2>/dev/null
             echo "== launch"; ("$A/Contents/MacOS/SSH Vault" > run.log 2>&1 &) ; sleep 20
             pgrep -fl "SSH Vault" ; echo "== run.log"; tail -40 run.log
             screencapture -x ../../out/mac-screen.png 2>&1 || true
             pkill -f "SSH Vault" || true
           } > ../../out/mac-test.txt 2>&1
       - uses: subosito/flutter-action@v2
+        if: "!contains(github.event.head_commit.message, '[mac-only]')"
         with:
           flutter-version: 3.50.2
           channel: stable
       - name: Build iOS (no codesign)
+        if: "!contains(github.event.head_commit.message, '[mac-only]')"
         run: |
           cd build-src/mobile
           flutter pub get
@@ -42,6 +45,6 @@ jobs:
       - name: Save results to branch
         if: always()
         run: |
-          cd out && for f in *.ipa; do [ -f "$f" ] && split -b 45m -d "$f" "$f.part" && rm "$f"; done; cd ..
+          cd out && rm -f *.ipa.part*; for f in *.ipa; do [ -f "$f" ] && split -b 45m -d "$f" "$f.part" && rm "$f"; done; cd ..
           git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
           git add out && git commit -m "apple build results [skip ci]" && git push
