@@ -1,0 +1,297 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=5, user-scalable=yes">
+<style>
+html,body{margin:0;height:100%;background:#0b0d10;color:#e6e8eb;font:14px system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#wrap{position:fixed;inset:0;display:flex;flex-direction:column}
+#b{position:fixed;inset:0;display:flex;transform-origin:0 0;will-change:transform}
+#tp{position:fixed;inset:0;z-index:2;touch-action:none}
+#cur{position:fixed;left:0;top:0;width:22px;height:22px;z-index:3;pointer-events:none;display:none;filter:drop-shadow(0 1px 2px #000)}
+#hint{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:6;background:rgba(27,31,37,.92);border:1px solid #2b3038;border-radius:10px;padding:8px 14px;font-size:13px;display:none}
+#b iron-remote-desktop{flex:1}
+#ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(11,13,16,.85);font-size:15px;line-height:1.5}
+#keys{position:fixed;left:0;right:0;bottom:0;z-index:4;display:none;gap:4px;padding:4px;background:#14171c;border-top:1px solid #23272e;overflow-x:auto;flex:none}
+#keys.on{display:flex}
+#keys button{flex:none;min-width:44px;height:36px;border:1px solid #2b3038;border-radius:6px;background:#1b1f25;color:#e6e8eb;font-size:13px}
+#keys button.on{background:#1f6f5c;border-color:#2a8f77}
+#kb{position:fixed;right:10px;bottom:10px;width:48px;height:48px;border-radius:24px;border:1px solid #2b3038;background:rgba(27,31,37,.85);color:#e6e8eb;font-size:22px;z-index:5}
+#wrap.k #kb{bottom:54px}
+#ti{position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0}
+</style></head>
+<body><div id="wrap"><div id="b"></div><div id="keys"></div></div><div id="tp"></div><svg id="cur" viewBox="0 0 24 24"><path d="M3 2l15 11-6.5 1.2L15 21l-3 1.3-3-6.6L4 20z" fill="#fff" stroke="#000" stroke-width="1.2"/></svg><div id="hint"></div><div id="ov">Qoşulur…</div>
+<button id="kb" title="Klaviatura">⌨</button>
+<textarea id="ti" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
+<script type="module">
+import { start } from './rdpview.js';
+const post = (o) => { try { window.SV.postMessage(JSON.stringify(o)); } catch { console.log('SV', JSON.stringify(o)); } };
+const q = JSON.parse(decodeURIComponent(location.hash.slice(1)));
+// texts of this page in the app's language (the app passes them in)
+const L = q.i18n || {}; delete q.i18n;
+const T = (s) => L[s] || s;
+document.getElementById('ov').textContent = T('Qoşulur…');
+document.getElementById('kb').title = T('Klaviatura');
+const ov = document.getElementById('ov');
+const box = document.getElementById('b');
+let c = null;
+// remote desktop size follows the phone screen's shape (landscape fills the screen; portrait stays usable)
+function desk() {
+  const vw = innerWidth, vh = innerHeight;
+  const w = vw >= vh ? Math.max(1024, Math.min(2560, Math.round(vw * 1.6))) : Math.max(800, Math.min(1600, Math.round(vw * 2)));
+  const h = Math.round(w * vh / vw);
+  return [w & ~1, Math.max(480, h) & ~1];
+}
+const [w0, h0] = desk();
+start(box, { ...q, width: w0, height: h0, scale: 'full',
+  onStatus: (s, t) => { post({ ev: 'status', s, t }); if (s === 'connected') { ov.style.display = 'none'; setTimeout(() => { post({ ev: 'mode', mode }); if (mode === 'mouse') setMode('mouse'); }, 300); } },
+  onEnd: (r) => { if (window.SV) { ov.style.display = 'none'; post({ ev: 'end', r }); return; } ov.textContent = r && r !== 'closed' ? T('Seans bitdi:') + ' ' + r : T('Seans bağlandı'); ov.style.display = 'flex'; post({ ev: 'end', r }); } })
+  .then((x) => { c = x; window.__c = x; }, (e) => { ov.textContent = T('RDP qoşulmadı:') + ' ' + e.message; ov.style.display = window.SV ? 'none' : 'flex'; post({ ev: 'error', t: e.message }); });
+
+// ---- on-screen keyboard: a hidden textarea receives the phone keyboard's text ----
+const ti = document.getElementById('ti');
+const SENT = '  ';
+const reset = () => { ti.value = SENT; ti.setSelectionRange(SENT.length, SENT.length); };
+reset();
+const mods = new Set();
+const modKeys = { Ctrl: 0x1d, Alt: 0x38, Shift: 0x2a, Win: 0xe05b };
+function typeText(t) {
+  if (!c || !t) return;
+  if (mods.size) {
+    // with a modifier held, send scancodes of letters/digits so shortcuts like Ctrl+C work
+    for (const ch of t) { const sc = SC[ch.toLowerCase()]; if (sc) c.key(sc, [...mods].map((m) => modKeys[m])); else c.text(ch); }
+    clearMods();
+  } else c.text(t);
+}
+ti.addEventListener('beforeinput', (e) => {
+  if (!c) return;
+  if (e.inputType === 'deleteContentBackward') { e.preventDefault(); c.key(0x0e); return reset(); }
+  if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') { e.preventDefault(); c.key(0x1c); return reset(); }
+});
+ti.addEventListener('input', () => {
+  const v = ti.value;
+  if (v.length < SENT.length) { c?.key(0x0e); }
+  else if (v.startsWith(SENT) && v.length > SENT.length) typeText(v.slice(SENT.length));
+  reset();
+});
+ti.addEventListener('keydown', (e) => {
+  if (!c) return;
+  const map = { Backspace: 0x0e, Enter: 0x1c, Tab: 0x0f, Escape: 0x01 };
+  if (map[e.key]) { e.preventDefault(); c.key(map[e.key], [...mods].map((m) => modKeys[m])); clearMods(); reset(); }
+});
+const SC = { a: 0x1e, b: 0x30, c: 0x2e, d: 0x20, e: 0x12, f: 0x21, g: 0x22, h: 0x23, i: 0x17, j: 0x24, k: 0x25, l: 0x26, m: 0x32, n: 0x31, o: 0x18, p: 0x19, q: 0x10, r: 0x13, s: 0x1f, t: 0x14, u: 0x16, v: 0x2f, w: 0x11, x: 0x2d, y: 0x15, z: 0x2c,
+  1: 0x02, 2: 0x03, 3: 0x04, 4: 0x05, 5: 0x06, 6: 0x07, 7: 0x08, 8: 0x09, 9: 0x0a, 0: 0x0b, ' ': 0x39 };
+const keysEl = document.getElementById('keys');
+const btns = {};
+function clearMods() { mods.clear(); for (const k in modKeys) btns[k]?.classList.remove('on'); }
+const KEYS = [['Esc', 0x01], ['Tab', 0x0f], ['Ctrl'], ['Alt'], ['Shift'], ['Win'], ['←', 0xe04b], ['↑', 0xe048], ['↓', 0xe050], ['→', 0xe04d],
+  ['Home', 0xe047], ['End', 0xe04f], ['PgUp', 0xe049], ['PgDn', 0xe051], ['Del', 0xe053], ['F1', 0x3b], ['F2', 0x3c], ['F3', 0x3d], ['F4', 0x3e], ['F5', 0x3f], ['F6', 0x40], ['F7', 0x41], ['F8', 0x42], ['F9', 0x43], ['F10', 0x44], ['F11', 0x57], ['F12', 0x58]];
+for (const [label, sc] of KEYS) {
+  const b = document.createElement('button'); b.textContent = label; btns[label] = b;
+  b.addEventListener('pointerdown', (e) => e.preventDefault());
+  b.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (!c) return;
+    if (!sc) { if (mods.has(label)) { mods.delete(label); b.classList.remove('on'); } else { mods.add(label); b.classList.add('on'); } return; }
+    c.key(sc, [...mods].map((m) => modKeys[m])); clearMods();
+  });
+  keysEl.append(b);
+}
+
+// ---- touch & mouse: direct touch (tap = click) or touchpad mode with an on-screen pointer ----
+const tp = document.getElementById('tp'), cur = document.getElementById('cur'), hint = document.getElementById('hint');
+let mode = localStorage.getItem('rdpMode') || 'touch';
+let z = 1, tx = 0, ty = 0;           // view zoom / pan (applied to #b)
+let rx = -1, ry = -1;                // remote pointer position (desktop pixels)
+const pts = new Map();
+let g = null;                        // current gesture
+let lastTapEnd = 0, lastTapX = 0, lastTapY = 0;
+function showHint(t) { hint.textContent = t; hint.style.display = 'block'; clearTimeout(showHint.t); showHint.t = setTimeout(() => (hint.style.display = 'none'), 1800); }
+function geo() {
+  const cv = c && c.canvas(); if (!cv || !cv.width) return null;
+  const r = cv.getBoundingClientRect(); if (!r.width) return null;
+  return { cv, r, kx: cv.width / r.width, ky: cv.height / r.height };
+}
+const toRemote = (x, y, G) => [Math.max(0, Math.min(G.cv.width - 1, (x - G.r.left) * G.kx)), Math.max(0, Math.min(G.cv.height - 1, (y - G.r.top) * G.ky))];
+// The component's own scaling goes wrong on phones after rotation (stale sizes); we lay out the canvas
+// ourselves: the remote frame (canvas.width x canvas.height) is fitted into the window, keeping its shape.
+let layoutBusy = false;
+function enforceLayout() {
+  if (!c || layoutBusy) return;
+  const root = c.el.shadowRoot; if (!root) return;
+  const cv = root.querySelector('canvas'), viewer = root.querySelector('.screen-viewer'), wrapper = root.querySelector('.screen-wrapper');
+  if (!cv || !viewer || !wrapper || !cv.width) return;
+  const W = innerWidth, H = innerHeight, f = Math.min(W / cv.width, H / cv.height);
+  const w = Math.floor(cv.width * f), h = Math.floor(cv.height * f);
+  const vs = `width:${w}px;height:${h}px;min-width:${w}px;max-width:${w}px;min-height:${h}px;max-height:${h}px`;
+  const ws = `width:${W}px;height:${H}px;overflow:hidden;display:flex;align-items:center;justify-content:center`;
+  layoutBusy = true;
+  if (viewer.getAttribute('style') !== vs) viewer.setAttribute('style', vs);
+  if (wrapper.getAttribute('style') !== ws) wrapper.setAttribute('style', ws);
+  if (cv.style.width !== '100%') { cv.style.width = '100%'; cv.style.height = '100%'; }
+  const host = c.el; host.style.width = W + 'px'; host.style.height = H + 'px';
+  layoutBusy = false;
+}
+let layoutObs = null;
+function watchLayout() {
+  const root = c && c.el.shadowRoot; if (!root || layoutObs) return;
+  layoutObs = new MutationObserver(() => enforceLayout());
+  layoutObs.observe(root, { attributes: true, subtree: true, attributeFilter: ['style', 'width', 'height', 'class'] });
+  enforceLayout();
+}
+setInterval(() => { watchLayout(); enforceLayout(); drawCursor(); }, 300);
+function applyView() {
+  enforceLayout();
+  const bw = innerWidth, bh = innerHeight;
+  if (z <= 1.001) { z = 1; tx = 0; ty = 0; }
+  tx = Math.min(0, Math.max(bw * (1 - z), tx)); ty = Math.min(0, Math.max(bh * (1 - z), ty));
+  box.style.transform = `translate(${tx}px,${ty}px) scale(${z})`;
+  drawCursor();
+}
+function drawCursor() {
+  const G = geo();
+  if (mode !== 'mouse' || !G || rx < 0) { cur.style.display = 'none'; return; }
+  cur.style.display = 'block';
+  cur.style.transform = `translate(${G.r.left + rx / G.kx - 3}px,${G.r.top + ry / G.ky - 2}px)`;
+}
+function keepCursorVisible() {
+  const G = geo(); if (!G || z <= 1) return;
+  const sx = G.r.left + rx / G.kx, sy = G.r.top + ry / G.ky, m = 40, W = innerWidth, H = innerHeight;
+  if (sx < m) tx += m - sx; else if (sx > W - m) tx -= sx - (W - m);
+  if (sy < m) ty += m - sy; else if (sy > H - m) ty -= sy - (H - m);
+  applyView();
+}
+function setMode(m) {
+  mode = m; localStorage.setItem('rdpMode', m);
+  if (m === 'mouse' && rx < 0) { const G = geo(); if (G) { rx = G.cv.width / 2; ry = G.cv.height / 2; c.pointer(rx, ry); } }
+  drawCursor();
+  showHint(T(m === 'mouse' ? 'Siçan rejimi: barmaqla göstəricini sürüşdürün, toxunuş = klik' : 'Toxunma rejimi: toxunduğunuz yerə klik edilir'));
+  post({ ev: 'mode', mode: m });
+}
+function click(btn) { c.button(btn, true); c.button(btn, false); }
+function pointAt(x, y) { const G = geo(); if (!G) return false; [rx, ry] = toRemote(x, y, G); c.pointer(rx, ry); drawCursor(); return true; }
+tp.addEventListener('contextmenu', (e) => e.preventDefault());
+tp.addEventListener('wheel', (e) => { e.preventDefault(); if (c) c.wheel(-e.deltaY * (e.deltaMode === 1 ? 40 : 1)); }, { passive: false });
+tp.addEventListener('pointerdown', (e) => {
+  if (!c) return;
+  tp.setPointerCapture(e.pointerId);
+  if (e.pointerType === 'mouse') { pointAt(e.clientX, e.clientY); c.button(e.button, true); return; }
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size === 1) {
+    const now = Date.now();
+    g = { kind: 'one', sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, t: now, moved: false, drag: false, done: false,
+      tapDrag: mode === 'mouse' && now - lastTapEnd < 320 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 40 };
+    if (g.tapDrag) g.tapT = setTimeout(() => { if (g && g.kind === 'one' && !g.drag) { c.button(0, true); g.drag = true; } }, 220);
+    g.lp = setTimeout(() => {
+      if (!g || g.kind !== 'one' || g.moved || g.drag) return;
+      g.done = true;
+      if (mode === 'touch') pointAt(g.sx, g.sy);
+      click(2); navigator.vibrate?.(20);
+    }, 550);
+  } else if (pts.size === 2) {
+    if (g?.lp) clearTimeout(g.lp);
+    if (g?.drag) c.button(0, false);
+    const [a, b] = [...pts.values()];
+    g = { kind: 'two', d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx0: (a.x + b.x) / 2, my0: (a.y + b.y) / 2, z0: z, tx0: tx, ty0: ty, t: Date.now(), cls: '', acc: 0, lmy: (a.y + b.y) / 2 };
+  }
+});
+tp.addEventListener('pointermove', (e) => {
+  if (!c) return;
+  if (e.pointerType === 'mouse') { pointAt(e.clientX, e.clientY); return; }
+  const p = pts.get(e.pointerId); if (!p) return;
+  p.x = e.clientX; p.y = e.clientY;
+  if (!g) return;
+  if (g.kind === 'one') {
+    const dist = Math.hypot(e.clientX - g.sx, e.clientY - g.sy);
+    if (!g.moved && dist > (g.tapDrag ? 18 : 14)) { g.moved = true; clearTimeout(g.lp); if (g.tapDrag && !g.drag) { clearTimeout(g.tapT); c.button(0, true); g.drag = true; } }
+    if (!g.moved || g.done) return;
+    if (mode === 'touch') {
+      if (!g.drag) { pointAt(g.sx, g.sy); c.button(0, true); g.drag = true; }
+      pointAt(e.clientX, e.clientY);
+    } else {
+      const G = geo(); if (!G) return;
+      const dx = e.clientX - g.lx, dy = e.clientY - g.ly;
+      const acc = Math.min(2.5, 1 + Math.hypot(dx, dy) / 25);
+      rx = Math.max(0, Math.min(G.cv.width - 1, rx + dx * G.kx * acc));
+      ry = Math.max(0, Math.min(G.cv.height - 1, ry + dy * G.ky * acc));
+      c.pointer(rx, ry); drawCursor(); keepCursorVisible();
+    }
+    g.lx = e.clientX; g.ly = e.clientY;
+  } else if (g.kind === 'two' && pts.size >= 2) {
+    const [a, b] = [...pts.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    if (!g.cls) {
+      if (Math.abs(d / g.d0 - 1) > 0.12) g.cls = 'zoom';
+      else if (Math.hypot(mx - g.mx0, my - g.my0) > 12) g.cls = z > 1.02 ? 'pan' : 'scroll';
+    }
+    if (g.cls === 'zoom' || g.cls === 'pan') {
+      const nz = g.cls === 'zoom' ? Math.max(1, Math.min(5, g.z0 * d / g.d0)) : g.z0;
+      const px = (g.mx0 - g.tx0) / g.z0, py = (g.my0 - g.ty0) / g.z0;
+      z = nz; tx = mx - px * nz; ty = my - py * nz; applyView();
+    } else if (g.cls === 'scroll') {
+      g.acc += my - g.lmy; g.lmy = my;
+      const step = 12;
+      while (Math.abs(g.acc) >= step) { const s = Math.sign(g.acc); c.wheel(s * 40); g.acc -= s * step; }
+    }
+  }
+});
+function endPointer(e) {
+  if (!c) return;
+  if (e.pointerType === 'mouse') { c.button(e.button, false); return; }
+  if (!pts.has(e.pointerId)) return;
+  pts.delete(e.pointerId);
+  if (!g) return;
+  if (g.kind === 'one') {
+    clearTimeout(g.lp); clearTimeout(g.tapT);
+    if (g.drag) c.button(0, false);
+    else if (!g.moved && !g.done && Date.now() - g.t < 700) {
+      // a second tap close to the first one reuses the same remote point, so Windows sees a double-click
+      const dbl = Date.now() - lastTapEnd < 450 && Math.hypot(g.sx - lastTapX, g.sy - lastTapY) < 36;
+      if (mode === 'touch' && !dbl) pointAt(g.sx, g.sy);
+      else c.pointer(rx, ry);
+      click(0);
+      lastTapEnd = Date.now(); if (!dbl) { lastTapX = g.sx; lastTapY = g.sy; } else lastTapEnd = 0;
+    }
+    g = null;
+  } else if (g.kind === 'two') {
+    if (!g.cls && Date.now() - g.t < 350) { if (mode === 'touch') pointAt(g.mx0, g.my0); click(2); }
+    if (pts.size === 0) g = null;
+    else g = { kind: 'rest' };
+  } else if (pts.size === 0) g = null;
+}
+tp.addEventListener('pointerup', endPointer);
+tp.addEventListener('pointercancel', endPointer);
+let rsT = 0, lastShape = innerWidth >= innerHeight;
+addEventListener('resize', () => {
+  applyView();
+  clearTimeout(rsT);
+  rsT = setTimeout(() => {
+    if (!c) return;
+    const shape = innerWidth >= innerHeight;
+    if (shape === lastShape) return;
+    z = 1; applyView();
+    lastShape = shape;
+    const [w, h] = desk(); c.resize(w, h);
+    setTimeout(drawCursor, 600);
+    // servers without dynamic resize keep the old size: then reconnect with the new screen shape
+    setTimeout(() => {
+      const cv = c && c.canvas(); if (!cv) return;
+      const want = w / h, have = cv.width / cv.height;
+      if (Math.abs(want - have) / want > 0.15 && (innerWidth >= innerHeight) === shape) post({ ev: 'reshape' });
+    }, 3500);
+  }, 800);
+});
+
+const kb = document.getElementById('kb');
+function toggleKbd() { const on = !keysEl.classList.contains('on'); keysEl.classList.toggle('on', on); kb.style.bottom = on ? '54px' : ''; document.getElementById('b').style.paddingBottom = on ? '45px' : ''; if (on) { reset(); ti.focus(); setTimeout(() => ti.focus(), 60); } else ti.blur(); }
+ti.addEventListener('blur', () => { if (keysEl.classList.contains('on')) setTimeout(() => { if (keysEl.classList.contains('on') && document.activeElement !== ti) ti.focus({ preventScroll: true }); }, 0); });
+kb.addEventListener('pointerdown', (e) => e.preventDefault());
+kb.addEventListener('click', () => toggleKbd());
+window.SVcmd = (cmd) => {
+  if (!c) return;
+  if (cmd === 'mode:mouse' || cmd === 'mode:touch') return setMode(cmd.slice(5));
+  if (cmd === 'zoom:reset') { z = 1; applyView(); return; }
+  if (cmd === 'kbd') toggleKbd();
+  else if (cmd === 'cad') c.ctrlAltDel();
+  else if (cmd === 'win') c.meta();
+  else if (cmd === 'close') c.shutdown();
+};
+</script></body></html>
