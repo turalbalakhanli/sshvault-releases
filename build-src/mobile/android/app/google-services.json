@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "780832706584",
+    "project_id": "sshvault-a60bb",
+    "storage_bucket": "sshvault-a60bb.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:780832706584:android:241083613936c7cd2d336d",
+        "android_client_info": {
+          "package_name": "az.sshvault.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "780832706584-sa02ae4ntodd2n5mo2cfskooobu71k2u.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "az.sshvault.app",
+            "certificate_hash": "e286159f574ebeae02ab8243fd0c250ea5ae154f"
+          }
+        },
+        {
+          "client_id": "780832706584-864u92tua04uqh2bvkh4dje6kj1muhhh.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyADm-PdeICNAKldVD5XcVlrBZMPGGPzvnk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "780832706584-864u92tua04uqh2bvkh4dje6kj1muhhh.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
